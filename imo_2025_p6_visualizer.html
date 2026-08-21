@@ -1,0 +1,1267 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>IMO 2025 P6: Tiling Visualizer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              slate: {
+                850: "#151e2e",
+              },
+            },
+          },
+        },
+      };
+    </script>
+
+    <script>
+      window.MathJax = {
+        tex: {
+          inlineMath: [
+            ["$", "$"],
+            ["\\(", "\\)"],
+          ],
+        },
+        startup: {
+          pageReady: () => {
+            return MathJax.startup.defaultPageReady();
+          },
+        },
+      };
+    </script>
+    <script
+      id="MathJax-script"
+      async
+      src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"
+    ></script>
+
+    <style>
+      body {
+        font-family:
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        overflow: hidden;
+        transition:
+          background-color 0.3s,
+          color 0.3s;
+      }
+      canvas {
+        cursor: grab;
+        image-rendering: pixelated;
+      }
+      canvas:active {
+        cursor: grabbing;
+      }
+      .glass-panel {
+        backdrop-filter: blur(12px);
+        transition:
+          background-color 0.3s,
+          border-color 0.3s;
+      }
+      /* Custom scrollbars that adapt to theme */
+      ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+      .dark ::-webkit-scrollbar-track {
+        background: rgba(15, 23, 42, 0.6);
+      }
+      .dark ::-webkit-scrollbar-thumb {
+        background: rgba(100, 116, 139, 0.5);
+        border-radius: 3px;
+      }
+      .dark ::-webkit-scrollbar-thumb:hover {
+        background: rgba(148, 163, 184, 0.8);
+      }
+
+      ::-webkit-scrollbar-track {
+        background: rgba(241, 245, 249, 0.8);
+      }
+      ::-webkit-scrollbar-thumb {
+        background: rgba(148, 163, 184, 0.5);
+        border-radius: 3px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: rgba(100, 116, 139, 0.8);
+      }
+    </style>
+  </head>
+  <body
+    class="h-screen w-screen flex flex-col select-none bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100"
+  >
+    <header
+      class="glass-panel z-20 px-6 py-3 flex flex-wrap items-center justify-between border-b bg-white/80 border-slate-300 dark:bg-slate-800/85 dark:border-slate-700/50 shadow-sm dark:shadow-none"
+    >
+      <div class="flex items-center gap-3">
+        <div>
+          <h1 class="text-lg font-bold tracking-wide flex items-center gap-2">
+            IMO 2025 Problem 6 Visualizer
+          </h1>
+          <p
+            class="text-xs text-slate-500 dark:text-slate-400"
+            id="headerSubtitle"
+          >
+            Optimal Tiling for $N \times N$ Grid with 1 Uncovered Hole Per Row &
+            Column
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3 mt-2 sm:mt-0">
+        <!-- Grid Size Preset Dropdown -->
+        <div class="flex items-center gap-2">
+          <label
+            for="gridPreset"
+            class="text-xs font-medium text-slate-600 dark:text-slate-400"
+            >Grid Size:</label
+          >
+          <select
+            id="gridPreset"
+            class="bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 text-xs rounded-lg px-3 py-1.5 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+          >
+            <option value="45" selected>
+              2025 × 2025 (m = 45 | Full-Scale)
+            </option>
+            <option value="5">25 × 25 (m = 5 | Large-Scale)</option>
+            <option value="4">16 × 16 (m = 4 | Intermediate)</option>
+            <option value="3">9 × 9 (m = 3 | Compact)</option>
+            <option value="2">4 × 4 (m = 2 | Minimal Pinwheel)</option>
+          </select>
+        </div>
+
+        <button
+          id="btnVerify"
+          class="bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition shadow-sm"
+        >
+          <svg
+            class="w-4 h-4"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+            ></path>
+          </svg>
+          <span id="txtVerify">Verify Rows & Cols</span>
+        </button>
+
+        <button
+          id="btnInfo"
+          class="bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-200 text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition shadow-sm"
+        >
+          <svg
+            class="w-4 h-4"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+            ></path>
+          </svg>
+          Proof Details
+        </button>
+
+        <div class="w-px h-6 bg-slate-300 dark:bg-slate-600 mx-1"></div>
+
+        <!-- Theme Toggle -->
+        <button
+          id="btnThemeToggle"
+          title="Toggle Light/Dark Mode"
+          class="p-2 bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 rounded-lg text-slate-700 dark:text-slate-300 transition"
+        >
+          <svg
+            id="iconSun"
+            class="w-4 h-4 hidden dark:block"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"
+            ></path>
+          </svg>
+          <svg
+            id="iconMoon"
+            class="w-4 h-4 block dark:hidden"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"
+            ></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div
+      class="relative flex-1 w-full h-full bg-slate-200 dark:bg-slate-900 overflow-hidden"
+      id="canvasContainer"
+    >
+      <!-- Canvas Element -->
+      <canvas id="gridCanvas" class="w-full h-full block"></canvas>
+
+      <!-- Floating HUD - Bottom Left Inspector -->
+      <div
+        id="inspectorPanel"
+        class="glass-panel absolute bottom-5 left-5 z-10 p-4 rounded-xl shadow-2xl max-w-sm w-full bg-white/90 border-slate-300 dark:bg-slate-800/85 dark:border-slate-700/60 transition-all border"
+      >
+        <div
+          class="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-700/60 mb-2"
+        >
+          <span
+            class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5"
+          >
+            <span
+              class="w-2 h-2 rounded-full bg-indigo-500 dark:bg-indigo-400"
+            ></span>
+            Cell Inspector
+          </span>
+          <span
+            id="hoverCoords"
+            class="font-mono text-xs text-indigo-600 dark:text-indigo-300 font-bold"
+            >Col: - | Row: -</span
+          >
+        </div>
+        <div
+          id="inspectorContent"
+          class="space-y-1.5 text-xs text-slate-700 dark:text-slate-300"
+        >
+          <p class="text-slate-500 dark:text-slate-400 italic">
+            Hover over any cell in the grid to inspect tile dimensions and hole
+            coordinates.
+          </p>
+        </div>
+      </div>
+
+      <!-- Floating HUD - Controls & Search (Top Right) -->
+      <div
+        class="glass-panel absolute top-5 right-5 z-10 w-64 p-3 rounded-xl shadow-xl flex flex-col gap-3 bg-white/90 border-slate-300 dark:bg-slate-800/85 dark:border-slate-700/60 border"
+      >
+        <!-- Navigation Tools -->
+        <div class="flex items-center justify-between gap-2 w-full">
+          <button
+            id="btnZoomIn"
+            title="Zoom In"
+            class="flex-1 flex justify-center items-center p-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-lg text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 transition"
+          >
+            <svg
+              class="w-4 h-4"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M12 4v16m8-8H4"
+              ></path>
+            </svg>
+          </button>
+          <button
+            id="btnZoomOut"
+            title="Zoom Out"
+            class="flex-1 flex justify-center items-center p-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-lg text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 transition"
+          >
+            <svg
+              class="w-4 h-4"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M20 12H4"
+              ></path>
+            </svg>
+          </button>
+          <button
+            id="btnResetView"
+            title="Reset View"
+            class="flex-[2] flex justify-center items-center p-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-lg text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 transition text-xs font-medium gap-1"
+          >
+            <svg
+              class="w-4 h-4"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+              ></path>
+            </svg>
+            Fit Grid
+          </button>
+        </div>
+
+        <!-- Search Hole Tool -->
+        <div
+          class="flex flex-col gap-1.5 pt-2 border-t border-slate-200 dark:border-slate-700/60"
+        >
+          <span
+            class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider"
+            >Locate Empty Hole</span
+          >
+          <div class="flex items-center gap-1.5">
+            <input
+              id="searchHoleInput"
+              type="number"
+              placeholder="Hole # (1-2025)"
+              min="1"
+              class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs rounded-lg px-2.5 py-1.5 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            />
+            <button
+              id="btnFindHole"
+              class="bg-indigo-500 hover:bg-indigo-600 text-white text-xs px-3 py-1.5 rounded-lg font-medium transition shadow-sm whitespace-nowrap"
+            >
+              Jump To
+            </button>
+          </div>
+          <p
+            class="text-[11px] text-slate-500 dark:text-slate-400 leading-tight"
+          >
+            Finds and centers the camera on the specific uncovered hole by its
+            ID.
+          </p>
+        </div>
+
+        <!-- View Toggles -->
+        <div
+          class="space-y-1 pt-2 border-t border-slate-200 dark:border-slate-700/60 text-xs"
+        >
+          <label
+            class="flex items-center gap-2 text-slate-700 dark:text-slate-300 cursor-pointer"
+          >
+            <input
+              type="checkbox"
+              id="toggleGridLines"
+              checked
+              class="rounded border-slate-300 dark:border-slate-700 text-indigo-500 focus:ring-indigo-500"
+            />
+            Show Grid Lines
+          </label>
+          <label
+            class="flex items-center gap-2 text-slate-700 dark:text-slate-300 cursor-pointer"
+          >
+            <input
+              type="checkbox"
+              id="toggleHoleGlow"
+              checked
+              class="rounded border-slate-300 dark:border-slate-700 text-indigo-500 focus:ring-indigo-500"
+            />
+            Highlight Holes
+          </label>
+        </div>
+      </div>
+
+      <!-- Floating HUD - Color Legend (Bottom Right) -->
+      <div
+        class="glass-panel absolute bottom-5 right-5 z-10 p-3 rounded-xl shadow-xl bg-white/90 border-slate-300 dark:bg-slate-800/85 dark:border-slate-700/60 border text-xs space-y-1.5"
+      >
+        <div
+          class="font-bold text-slate-500 dark:text-slate-400 uppercase text-[10px] tracking-wider mb-1"
+        >
+          Tile Legend
+        </div>
+        <div class="flex items-center gap-2">
+          <span
+            class="w-3 h-3 rounded bg-blue-500 border border-blue-400"
+          ></span>
+          <span class="text-slate-700 dark:text-slate-300"
+            >Main Square Tiles (<span id="legendMainSize">45×45</span>):
+            <span id="legendMainCount" class="font-bold">1,936</span></span
+          >
+        </div>
+        <div class="flex items-center gap-2">
+          <span
+            class="w-3 h-3 rounded bg-emerald-500 border border-emerald-400"
+          ></span>
+          <span class="text-slate-700 dark:text-slate-300"
+            >Top Wings (Varying):
+            <span id="legendTopCount" class="font-bold">44</span></span
+          >
+        </div>
+        <div class="flex items-center gap-2">
+          <span
+            class="w-3 h-3 rounded bg-purple-500 border border-purple-400"
+          ></span>
+          <span class="text-slate-700 dark:text-slate-300"
+            >Right Wings (Varying):
+            <span id="legendRightCount" class="font-bold">44</span></span
+          >
+        </div>
+        <div class="flex items-center gap-2">
+          <span
+            class="w-3 h-3 rounded bg-amber-500 border border-amber-400"
+          ></span>
+          <span class="text-slate-700 dark:text-slate-300"
+            >Bottom Wings (Varying):
+            <span id="legendBottomCount" class="font-bold">44</span></span
+          >
+        </div>
+        <div class="flex items-center gap-2">
+          <span
+            class="w-3 h-3 rounded bg-teal-500 border border-teal-400"
+          ></span>
+          <span class="text-slate-700 dark:text-slate-300"
+            >Left Wings (Varying):
+            <span id="legendLeftCount" class="font-bold">44</span></span
+          >
+        </div>
+        <div class="flex items-center gap-2">
+          <span
+            class="w-3 h-3 rounded bg-rose-500 border border-rose-400"
+          ></span>
+          <span class="text-slate-700 dark:text-slate-300"
+            >Uncovered Squares (1×1):
+            <span id="legendHoleCount" class="font-bold">2,025</span></span
+          >
+        </div>
+      </div>
+    </div>
+
+    <div
+      id="modalProof"
+      class="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 hidden"
+    >
+      <div
+        class="glass-panel max-w-3xl w-full max-h-[85vh] rounded-2xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 shadow-2xl flex flex-col overflow-hidden"
+      >
+        <!-- Modal Header -->
+        <div
+          class="p-5 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between bg-slate-50 dark:bg-slate-800/50"
+        >
+          <h2
+            class="text-lg font-bold flex items-center gap-2 text-slate-800 dark:text-white"
+          >
+            <svg
+              class="w-5 h-5 text-indigo-500 dark:text-indigo-400"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+              ></path>
+            </svg>
+            Mathematical Construction & Verification
+          </h2>
+          <button
+            id="btnCloseModal"
+            class="p-1 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition"
+          >
+            <svg
+              class="w-5 h-5"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M6 18L18 6M6 6l12 12"
+              ></path>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Modal Content (Dynamically Injected via JS) -->
+        <div
+          id="proofDynamicContent"
+          class="p-6 overflow-y-auto text-sm text-slate-700 dark:text-slate-300 leading-relaxed"
+        >
+          <!-- Content generated dynamically based on 'm' -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Verification Success Toast -->
+    <div
+      id="toastVerify"
+      class="fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-white dark:bg-slate-800 border border-emerald-500 text-slate-800 dark:text-emerald-300 px-5 py-3 rounded-xl shadow-2xl flex items-center gap-3 transition-all duration-300 translate-y-[-100px] opacity-0 pointer-events-none"
+    >
+      <svg
+        class="w-6 h-6 text-emerald-500 dark:text-emerald-400"
+        fill="none"
+        stroke="currentColor"
+        viewBox="0 0 24 24"
+      >
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+        ></path>
+      </svg>
+      <div>
+        <div id="toastTitle" class="font-bold text-sm"></div>
+        <div
+          id="toastBody"
+          class="text-xs text-slate-600 dark:text-emerald-200"
+        ></div>
+      </div>
+    </div>
+
+    <script>
+      // --- Core Application State ---
+      let m = 45; // Default parameter for 2025x2025 (m^2 x m^2)
+      let N = m * m;
+      let tiles = [];
+      let holes = [];
+      // Using 1D typed arrays for massive grids (N * N elements) for efficient indexed lookup
+      let holeGrid = new Int32Array(0);
+      let tileGrid = new Int32Array(0);
+
+      // Canvas & Viewport State
+      const canvas = document.getElementById("gridCanvas");
+      const ctx = canvas.getContext("2d");
+      let scale = 1;
+      let offsetX = 0;
+      let offsetY = 0;
+      let isDragging = false;
+      let dragStartX = 0;
+      let dragStartY = 0;
+      let hoveredCell = null;
+      let highlightedHole = null;
+
+      // Visual Verifier State
+      let isVerifying = false;
+      let verifyProgress = 0;
+
+      // --- Theme Management ---
+      const htmlEl = document.documentElement;
+      const btnTheme = document.getElementById("btnThemeToggle");
+      btnTheme.addEventListener("click", () => {
+        htmlEl.classList.toggle("dark");
+        render();
+      });
+
+      function isDarkMode() {
+        return htmlEl.classList.contains("dark");
+      }
+
+      // --- Dynamic Proof Generation ---
+      function updateProofModalContent() {
+        const centerCount = (m - 1) * (m - 1);
+        const wingCount = 4 * (m - 1);
+        const total = centerCount + wingCount;
+
+        const wingArea = (m * (m * (m - 1))) / 2;
+        const centerArea = centerCount * m * m;
+        const totalArea = N * N;
+
+        const maxK = m - 1;
+        let kSetNotation = `\\{1, \\ldots, ${maxK}\\}`;
+        if (maxK === 1) {
+          kSetNotation = "\\{1\\}";
+        } else if (maxK === 2) {
+          kSetNotation = "\\{1, 2\\}";
+        } else if (maxK === 3) {
+          kSetNotation = "\\{1, 2, 3\\}";
+        }
+
+        const html = `
+                <div class="p-4 bg-slate-100 dark:bg-slate-800/80 rounded-xl mb-4 text-sm border border-slate-200 dark:border-slate-700 shadow-sm">
+                    <div class="font-bold text-slate-800 dark:text-slate-200 mb-1 flex items-center gap-2">
+                        <svg class="w-4 h-4 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        Official IMO 2025 Problem 6 Statement
+                    </div>
+                    <p class="text-slate-600 dark:text-slate-400 italic">"Consider a 2025×2025 grid of unit squares. Matilda wishes to place on the grid some rectangular tiles, possibly of different sizes, such that each side of every tile lies on a grid line and every unit square is covered by at most one tile. Determine the minimum number of tiles Matilda needs to place so that each row and each column of the grid has exactly one unit square that is not covered by any tile."</p>
+                </div>
+
+                <div class="p-4 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800/50 rounded-xl mb-4">
+                    <div class="font-bold text-indigo-700 dark:text-indigo-300 text-sm mb-2">Mathematical Formulation</div>
+                    <p>For any perfect-square grid dimension $N = m^2$ (currently viewing $m = ${m}$ where $N = ${N}$):</p>
+                    <ul class="list-disc pl-5 space-y-1 mt-2">
+                        <li><strong>Central Block:</strong> $(m-1)^2$ square tiles of size $m \\times m$. Here, $${m - 1}^2 = \\mathbf{${centerCount.toLocaleString()}\\text{ tiles}}$.</li>
+                        <li><strong>Boundary Wings:</strong> $4(m-1)$ rectangular tiles. Here, $4 \\times ${m - 1} = \\mathbf{${wingCount.toLocaleString()}\\text{ tiles}}$.</li>
+                        <li><strong>Total Minimum Tiles:</strong> $m^2 + 2m - 3 = \\mathbf{${total.toLocaleString()}\\text{ tiles}}$.</li>
+                    </ul>
+                </div>
+
+                <h3 class="text-sm font-bold text-slate-800 dark:text-white mb-2">Area Allocation Table</h3>
+                <div class="overflow-x-auto border border-slate-200 dark:border-slate-700 rounded-lg">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-100 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400">
+                                <th class="py-2 px-3 whitespace-nowrap">Component</th>
+                                <th class="py-2 px-3">Dimensions</th>
+                                <th class="py-2 px-3 whitespace-nowrap">Count</th>
+                                <th class="py-2 px-3 whitespace-nowrap">Total Area Covered</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                            <tr>
+                                <td class="py-2 px-3 font-semibold whitespace-nowrap text-blue-600 dark:text-blue-400">Main Square Tiles</td>
+                                <td class="py-2 px-3">\\( ${m} \\times ${m} \\)</td>
+                                <td class="py-2 px-3">\\( ${centerCount.toLocaleString()} \\)</td>
+                                <td class="py-2 px-3">\\( ${centerArea.toLocaleString()} \\)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 px-3 font-semibold whitespace-nowrap text-emerald-600 dark:text-emerald-400">Top Wing Strips</td>
+                                <td class="py-2 px-3">\\( ${m} \\times (${m}-k) \\text{ for } k \\in ${kSetNotation} \\)</td>
+                                <td class="py-2 px-3">\\( ${m - 1} \\)</td>
+                                <td class="py-2 px-3">\\( \\frac{${m - 1} \\times ${m}}{2} \\times ${m} = ${wingArea.toLocaleString()} \\)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 px-3 font-semibold whitespace-nowrap text-amber-600 dark:text-amber-400">Bottom Wing Strips</td>
+                                <td class="py-2 px-3">\\( ${m} \\times (${m}-k) \\text{ for } k \\in ${kSetNotation} \\)</td>
+                                <td class="py-2 px-3">\\( ${m - 1} \\)</td>
+                                <td class="py-2 px-3">\\( \\frac{${m - 1} \\times ${m}}{2} \\times ${m} = ${wingArea.toLocaleString()} \\)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 px-3 font-semibold whitespace-nowrap text-purple-600 dark:text-purple-400">Right Wing Strips</td>
+                                <td class="py-2 px-3">\\( k \\times ${m} \\text{ for } k \\in ${kSetNotation} \\)</td>
+                                <td class="py-2 px-3">\\( ${m - 1} \\)</td>
+                                <td class="py-2 px-3">\\( \\frac{${m - 1} \\times ${m}}{2} \\times ${m} = ${wingArea.toLocaleString()} \\)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 px-3 font-semibold whitespace-nowrap text-teal-600 dark:text-teal-400">Left Wing Strips</td>
+                                <td class="py-2 px-3">\\( k \\times ${m} \\text{ for } k \\in ${kSetNotation} \\)</td>
+                                <td class="py-2 px-3">\\( ${m - 1} \\)</td>
+                                <td class="py-2 px-3">\\( \\frac{${m - 1} \\times ${m}}{2} \\times ${m} = ${wingArea.toLocaleString()} \\)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 px-3 font-semibold whitespace-nowrap text-rose-600 dark:text-rose-400">Uncovered Squares</td>
+                                <td class="py-2 px-3">\\( 1 \\times 1 \\)</td>
+                                <td class="py-2 px-3">\\( ${N.toLocaleString()} \\)</td>
+                                <td class="py-2 px-3">\\( ${N.toLocaleString()} \\)</td>
+                            </tr>
+                            <tr class="bg-slate-100 dark:bg-slate-800/50 font-bold text-slate-800 dark:text-white">
+                                <td class="py-2 px-3 whitespace-nowrap">Total</td>
+                                <td class="py-2 px-3">\\( ${N} \\times ${N} \\)</td>
+                                <td class="py-2 px-3">\\( ${total.toLocaleString()} \\text{ Tiles} \\)</td>
+                                <td class="py-2 px-3">\\( ${totalArea.toLocaleString()} \\text{ Units}^2 \\)</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            `;
+
+        document.getElementById("proofDynamicContent").innerHTML = html;
+
+        // Re-run MathJax on new content
+        if (window.MathJax && window.MathJax.typesetPromise) {
+          window.MathJax.typesetPromise([
+            document.getElementById("proofDynamicContent"),
+          ]).catch((err) => console.error(err));
+        }
+      }
+
+      function generateTiling(mVal) {
+        m = mVal;
+        N = m * m;
+        tiles = [];
+        holes = [];
+
+        // Re-allocate flat buffers for O(1) high-speed lookup across elements
+        holeGrid = new Int32Array(N * N).fill(0);
+        tileGrid = new Int32Array(N * N).fill(-1);
+
+        let tileIdx = 0;
+        let holeId = 1;
+
+        // 1. Determine uncovered squares via a bijective row/column coordinate mapping
+        for (let i = 0; i < m; i++) {
+          for (let j = 0; j < m; j++) {
+            const x = i * m + j;
+            const y = j * m + (m - 1 - i);
+            holes.push({ id: holeId, x: x, y: y });
+            holeGrid[y * N + x] = holeId;
+            holeId++;
+          }
+        }
+
+        // Helper to register rectangular tiles and fill occupancy buffer
+        function addTile(category, name, x, y, w, h, color, borderColor) {
+          tiles.push({
+            id: tileIdx,
+            category,
+            name,
+            x,
+            y,
+            w,
+            h,
+            color,
+            borderColor,
+          });
+          for (let dy = 0; dy < h; dy++) {
+            const rowOffset = (y + dy) * N;
+            for (let dx = 0; dx < w; dx++) {
+              tileGrid[rowOffset + x + dx] = tileIdx;
+            }
+          }
+          tileIdx++;
+        }
+
+        // 2. Main Square Tiles: Embedded neatly between the holes
+        for (let u = 0; u < m - 1; u++) {
+          for (let v = 0; v < m - 1; v++) {
+            const x = u * m + v + 1;
+            const y = v * m + (m - 1 - u);
+            addTile(
+              "center",
+              `Main Square (${m}×${m})`,
+              x,
+              y,
+              m,
+              m,
+              "#3b82f6",
+              "#60a5fa",
+            );
+          }
+        }
+
+        // 3. Boundary Wing Tiles: Fixing the irregular uncovered areas precisely
+        for (let k = 1; k < m; k++) {
+          // Top Wing: size m x (m-k) (y = 0 is top of canvas)
+          addTile(
+            "top-wing",
+            `Top Wing (${m}×${m - k})`,
+            (k - 1) * m,
+            0,
+            m,
+            m - k,
+            "#10b981",
+            "#34d399",
+          );
+          // Bottom Wing: size m x (m-k) (y near N is bottom of canvas)
+          addTile(
+            "bottom-wing",
+            `Bottom Wing (${m}×${m - k})`,
+            N - k * m,
+            N - (m - k),
+            m,
+            m - k,
+            "#f59e0b",
+            "#fbbf24",
+          );
+          // Left Wing: size k x m (x = 0 is left of canvas)
+          addTile(
+            "left-wing",
+            `Left Wing (${k}×${m})`,
+            0,
+            k * m,
+            k,
+            m,
+            "#14b8a6",
+            "#2dd4bf",
+          );
+          // Right Wing: size k x m (x near N is right of canvas)
+          addTile(
+            "right-wing",
+            `Right Wing (${k}×${m})`,
+            N - k,
+            N - (k + 1) * m,
+            k,
+            m,
+            "#a855f7",
+            "#c084fc",
+          );
+        }
+
+        updateLegendUI();
+        updateProofModalContent();
+
+        // Update search input max and placeholder
+        document.getElementById("searchHoleInput").setAttribute("max", N);
+        document
+          .getElementById("searchHoleInput")
+          .setAttribute("placeholder", `Hole # (1-${N})`);
+      }
+
+      function updateLegendUI() {
+        // Calculate dynamic counts based on math formulas
+        const centerCount = (m - 1) * (m - 1);
+        const wingCount = m - 1;
+
+        // Update Sizes and Counts
+        document.getElementById("legendMainSize").innerText = `${m}×${m}`;
+        document.getElementById("legendMainCount").innerText =
+          centerCount.toLocaleString();
+
+        document.getElementById("legendTopCount").innerText =
+          wingCount.toLocaleString();
+        document.getElementById("legendRightCount").innerText =
+          wingCount.toLocaleString();
+        document.getElementById("legendBottomCount").innerText =
+          wingCount.toLocaleString();
+        document.getElementById("legendLeftCount").innerText =
+          wingCount.toLocaleString();
+
+        document.getElementById("legendHoleCount").innerText =
+          holes.length.toLocaleString();
+      }
+
+      function resizeCanvas() {
+        const container = document.getElementById("canvasContainer");
+        const rect = container.getBoundingClientRect();
+        canvas.width = rect.width * window.devicePixelRatio;
+        canvas.height = rect.height * window.devicePixelRatio;
+        ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+        render();
+      }
+
+      function resetView() {
+        const container = document.getElementById("canvasContainer");
+        const rect = container.getBoundingClientRect();
+
+        // Prevent calculation if container has no size yet
+        if (rect.width === 0 || rect.height === 0) return;
+
+        const padding = 40;
+        const availableWidth = rect.width - padding * 2;
+        const availableHeight = rect.height - padding * 2;
+
+        if (availableWidth > 0 && availableHeight > 0) {
+          scale = Math.min(availableWidth / N, availableHeight / N);
+          offsetX = (rect.width - N * scale) / 2;
+          offsetY = (rect.height - N * scale) / 2;
+        }
+        render();
+      }
+
+      function render() {
+        const container = document.getElementById("canvasContainer");
+        const rect = container.getBoundingClientRect();
+        ctx.clearRect(0, 0, rect.width, rect.height);
+
+        const showGridLines =
+          document.getElementById("toggleGridLines").checked;
+        const showHoleGlow = document.getElementById("toggleHoleGlow").checked;
+        const darkTheme = isDarkMode();
+
+        ctx.save();
+        ctx.translate(offsetX, offsetY);
+        ctx.scale(scale, scale);
+
+        // Draw Canvas Background
+        ctx.fillStyle = darkTheme ? "#020617" : "#e2e8f0";
+        ctx.fillRect(0, 0, N, N);
+
+        // Draw Tiles
+        for (let i = 0; i < tiles.length; i++) {
+          const t = tiles[i];
+          ctx.fillStyle = t.color;
+          ctx.fillRect(t.x, t.y, t.w, t.h);
+
+          // Tile Border
+          if (scale > 0.1 || showGridLines) {
+            ctx.strokeStyle = darkTheme ? t.borderColor : "rgba(0,0,0,0.15)";
+            ctx.lineWidth = Math.max(0.05, 0.5 / scale);
+            ctx.strokeRect(t.x, t.y, t.w, t.h);
+          }
+        }
+
+        // Draw Holes
+        ctx.fillStyle = "#f43f5e"; // Bright Rose for Holes
+        for (let i = 0; i < holes.length; i++) {
+          const h = holes[i];
+          ctx.fillRect(h.x, h.y, 1, 1);
+        }
+
+        // Draw Hole Glow Effects
+        if (showHoleGlow && scale > 0.05) {
+          ctx.fillStyle = darkTheme
+            ? "rgba(244, 63, 94, 0.4)"
+            : "rgba(225, 29, 72, 0.5)";
+          for (let i = 0; i < holes.length; i++) {
+            const h = holes[i];
+            ctx.fillRect(h.x - 0.2, h.y - 0.2, 1.4, 1.4);
+          }
+        }
+
+        // Draw Visual Verification Scanner
+        if (isVerifying) {
+          ctx.fillStyle = "rgba(16, 185, 129, 0.5)"; // Glowing Emerald Scanner
+          ctx.shadowColor = "#10b981";
+          ctx.shadowBlur = 10;
+
+          // Horizontal scan line
+          ctx.fillRect(0, verifyProgress, N, Math.max(1, 4 / scale));
+          // Vertical scan line
+          ctx.fillRect(verifyProgress, 0, Math.max(1, 4 / scale), N);
+
+          ctx.shadowBlur = 0;
+        }
+
+        // Draw Search Highlighted Hole
+        if (highlightedHole) {
+          ctx.fillStyle = darkTheme ? "#fbbf24" : "#d97706";
+          ctx.fillRect(highlightedHole.x - 1, highlightedHole.y - 1, 3, 3);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(highlightedHole.x, highlightedHole.y, 1, 1);
+        }
+
+        // Draw Grid Mesh (if zoomed in)
+        if (showGridLines && scale > 3) {
+          ctx.strokeStyle = darkTheme
+            ? "rgba(255, 255, 255, 0.1)"
+            : "rgba(0, 0, 0, 0.1)";
+          ctx.lineWidth = 0.02;
+          ctx.beginPath();
+          for (let i = 0; i <= N; i++) {
+            ctx.moveTo(i, 0);
+            ctx.lineTo(i, N);
+            ctx.moveTo(0, i);
+            ctx.lineTo(N, i);
+          }
+          ctx.stroke();
+        }
+
+        // Draw Hover Highlight
+        if (
+          hoveredCell &&
+          hoveredCell.x >= 0 &&
+          hoveredCell.x < N &&
+          hoveredCell.y >= 0 &&
+          hoveredCell.y < N &&
+          !isVerifying
+        ) {
+          ctx.strokeStyle = darkTheme ? "#ffffff" : "#000000";
+          ctx.lineWidth = Math.max(0.1, 2 / scale);
+          const tileIdx = tileGrid[hoveredCell.y * N + hoveredCell.x];
+          if (tileIdx !== -1) {
+            const t = tiles[tileIdx];
+            ctx.strokeRect(t.x, t.y, t.w, t.h);
+          } else {
+            ctx.strokeRect(hoveredCell.x, hoveredCell.y, 1, 1);
+          }
+        }
+
+        ctx.restore();
+      }
+
+      function screenToGrid(screenX, screenY) {
+        const rect = canvas.getBoundingClientRect();
+        const canvasX = screenX - rect.left;
+        const canvasY = screenY - rect.top;
+        const gridX = Math.floor((canvasX - offsetX) / scale);
+        const gridY = Math.floor((canvasY - offsetY) / scale);
+        return { x: gridX, y: gridY };
+      }
+
+      canvas.addEventListener("mousedown", (e) => {
+        const modal = document.getElementById("modalProof");
+        if (modal && !modal.classList.contains("hidden")) return;
+
+        isDragging = true;
+        dragStartX = e.clientX - offsetX;
+        dragStartY = e.clientY - offsetY;
+      });
+
+      window.addEventListener("mousemove", (e) => {
+        const modal = document.getElementById("modalProof");
+        if (modal && !modal.classList.contains("hidden")) {
+          // Clear any leftover hover state safely
+          if (hoveredCell) {
+            hoveredCell = null;
+            updateInspector(null);
+            render();
+          }
+          return;
+        }
+
+        if (isDragging) {
+          offsetX = e.clientX - dragStartX;
+          offsetY = e.clientY - dragStartY;
+          render();
+        }
+
+        if (isVerifying) return; // disable hover during visual scan
+
+        const cell = screenToGrid(e.clientX, e.clientY);
+        if (cell.x >= 0 && cell.x < N && cell.y >= 0 && cell.y < N) {
+          if (
+            !hoveredCell ||
+            hoveredCell.x !== cell.x ||
+            hoveredCell.y !== cell.y
+          ) {
+            hoveredCell = cell;
+            updateInspector(cell);
+            render();
+          }
+        } else if (hoveredCell) {
+          hoveredCell = null;
+          updateInspector(null);
+          render();
+        }
+      });
+
+      window.addEventListener("mouseup", () => {
+        isDragging = false;
+      });
+
+      canvas.addEventListener(
+        "wheel",
+        (e) => {
+          const modal = document.getElementById("modalProof");
+          if (modal && !modal.classList.contains("hidden")) return;
+
+          e.preventDefault();
+          const rect = canvas.getBoundingClientRect();
+          const mouseX = e.clientX - rect.left;
+          const mouseY = e.clientY - rect.top;
+
+          const zoomFactor = e.deltaY < 0 ? 1.15 : 0.85;
+          const newScale = Math.max(0.01, Math.min(200, scale * zoomFactor));
+
+          offsetX = mouseX - (mouseX - offsetX) * (newScale / scale);
+          offsetY = mouseY - (mouseY - offsetY) * (newScale / scale);
+          scale = newScale;
+
+          render();
+        },
+        { passive: false },
+      );
+
+      function updateInspector(cell) {
+        const coordsEl = document.getElementById("hoverCoords");
+        const contentEl = document.getElementById("inspectorContent");
+        const isDark = isDarkMode();
+
+        if (!cell) {
+          coordsEl.innerText = "Col: - | Row: -";
+          contentEl.innerHTML = `<p class="text-slate-500 dark:text-slate-400 italic">Hover over any cell in the grid to inspect tile dimensions and hole coordinates.</p>`;
+          return;
+        }
+
+        const col1 = cell.x + 1; // 1-indexed for display
+        const row1 = cell.y + 1;
+        coordsEl.innerText = `Col: ${col1} | Row: ${row1}`;
+
+        const holeId = holeGrid[cell.y * N + cell.x];
+        if (holeId !== 0) {
+          const holeObj = holes.find((h) => h.id === holeId);
+          contentEl.innerHTML = `
+                    <div class="flex items-center justify-between font-bold text-rose-500 dark:text-rose-400">
+                        <span>Uncovered Hole #${holeObj.id}</span>
+                        <span class="px-2 py-0.5 rounded bg-rose-100 dark:bg-rose-500/20 text-[10px]">1 × 1</span>
+                    </div>
+                    <p>This unit square is completely empty, providing the required 1 hole for Column ${col1} and Row ${row1}.</p>
+                `;
+        } else {
+          const tileIdx = tileGrid[cell.y * N + cell.x];
+          if (tileIdx !== -1) {
+            const t = tiles[tileIdx];
+            contentEl.innerHTML = `
+                        <div class="flex items-center justify-between font-bold text-slate-800 dark:text-white">
+                            <span>${t.name}</span>
+                            <span class="px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-500/20 text-blue-600 dark:text-blue-300 text-[10px]">${t.w} × ${t.h}</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-1 text-[11px] text-slate-500 dark:text-slate-400 pt-1">
+                            <div>Col Range: <span class="text-slate-700 dark:text-slate-200 font-mono">${t.x + 1} - ${t.x + t.w}</span></div>
+                            <div>Row Range: <span class="text-slate-700 dark:text-slate-200 font-mono">${t.y + 1} - ${t.y + t.h}</span></div>
+                            <div>Tile Area: <span class="text-slate-700 dark:text-slate-200 font-mono">${t.w * t.h} units²</span></div>
+                            <div>Category: <span class="text-slate-700 dark:text-slate-200 capitalize">${t.category}</span></div>
+                        </div>
+                    `;
+          }
+        }
+      }
+
+      function triggerVerification() {
+        if (isVerifying) return;
+
+        isVerifying = true;
+        verifyProgress = 0;
+
+        // Adjust UI
+        document.getElementById("txtVerify").innerText = "Scanning...";
+        document.getElementById("btnVerify").classList.add("animate-pulse");
+
+        // Ensure grid is fully visible before scanning
+        resetView();
+
+        const scanSpeed = Math.max(1, N / 60); // approx 1 sec at 60 FPS
+
+        function scanFrame() {
+          if (!isVerifying) return;
+
+          verifyProgress += scanSpeed;
+
+          if (verifyProgress >= N) {
+            verifyProgress = N;
+            executeMathVerification();
+            return;
+          }
+
+          render();
+          requestAnimationFrame(scanFrame);
+        }
+
+        requestAnimationFrame(scanFrame);
+      }
+
+      function executeMathVerification() {
+        const rowHoleCounts = new Array(N).fill(0);
+        const colHoleCounts = new Array(N).fill(0);
+
+        for (let i = 0; i < holes.length; i++) {
+          colHoleCounts[holes[i].x]++;
+          rowHoleCounts[holes[i].y]++;
+        }
+
+        let valid = true;
+        for (let i = 0; i < N; i++) {
+          if (rowHoleCounts[i] !== 1 || colHoleCounts[i] !== 1) {
+            valid = false;
+            break;
+          }
+        }
+
+        // Cleanup verification state
+        isVerifying = false;
+        document.getElementById("txtVerify").innerText = "Verify Rows & Cols";
+        document.getElementById("btnVerify").classList.remove("animate-pulse");
+        render();
+
+        // Display results
+        const toast = document.getElementById("toastVerify");
+        const toastTitle = document.getElementById("toastTitle");
+        const toastBody = document.getElementById("toastBody");
+
+        if (valid) {
+          toastTitle.innerText = "Verification Successful! ✓";
+          toastBody.innerText = `Exactly 1 hole in each of the ${N.toLocaleString()} rows/columns`;
+          toast.className = toast.className.replace(
+            "border-rose-500 text-rose-800 dark:text-rose-300",
+            "border-emerald-500 text-slate-800 dark:text-emerald-300",
+          );
+        } else {
+          toastTitle.innerText = "Verification Failed ✗";
+          toastBody.innerText =
+            "Found rows or columns with invalid hole counts.";
+          toast.className = toast.className.replace(
+            "border-emerald-500 text-slate-800 dark:text-emerald-300",
+            "border-rose-500 text-rose-800 dark:text-rose-300",
+          );
+        }
+
+        toast.classList.remove(
+          "translate-y-[-100px]",
+          "opacity-0",
+          "pointer-events-none",
+        );
+        setTimeout(() => {
+          toast.classList.add(
+            "translate-y-[-100px]",
+            "opacity-0",
+            "pointer-events-none",
+          );
+        }, 4000);
+      }
+
+      document.getElementById("gridPreset").addEventListener("change", (e) => {
+        generateTiling(parseInt(e.target.value));
+        resetView();
+      });
+
+      document.getElementById("btnZoomIn").addEventListener("click", () => {
+        scale = Math.min(200, scale * 1.3);
+        render();
+      });
+      document.getElementById("btnZoomOut").addEventListener("click", () => {
+        scale = Math.max(0.01, scale * 0.7);
+        render();
+      });
+      document
+        .getElementById("btnResetView")
+        .addEventListener("click", resetView);
+      document
+        .getElementById("btnVerify")
+        .addEventListener("click", triggerVerification);
+      document
+        .getElementById("toggleGridLines")
+        .addEventListener("change", render);
+      document
+        .getElementById("toggleHoleGlow")
+        .addEventListener("change", render);
+
+      document.getElementById("btnFindHole").addEventListener("click", () => {
+        const val = parseInt(document.getElementById("searchHoleInput").value);
+        if (isNaN(val) || val < 1 || val > N) return;
+
+        const targetHole = holes.find((h) => h.id === val);
+        if (targetHole) {
+          highlightedHole = targetHole;
+          const rect = canvas.parentElement.getBoundingClientRect();
+          scale = Math.max(8, rect.width / (m * 2));
+          offsetX = rect.width / 2 - (targetHole.x + 0.5) * scale;
+          offsetY = rect.height / 2 - (targetHole.y + 0.5) * scale;
+          updateInspector({ x: targetHole.x, y: targetHole.y });
+          render();
+        }
+      });
+
+      document.getElementById("btnInfo").addEventListener("click", () => {
+        document.getElementById("modalProof").classList.remove("hidden");
+      });
+
+      document.getElementById("btnCloseModal").addEventListener("click", () => {
+        document.getElementById("modalProof").classList.add("hidden");
+      });
+
+      // Initialize Application Centered
+      generateTiling(45);
+      let initialCenterDone = false;
+
+      const resizeObserver = new ResizeObserver((entries) => {
+        for (let entry of entries) {
+          if (entry.contentRect.width > 0 && entry.contentRect.height > 0) {
+            resizeCanvas();
+            if (!initialCenterDone) {
+              resetView();
+              initialCenterDone = true;
+            }
+          }
+        }
+      });
+
+      resizeObserver.observe(document.getElementById("canvasContainer"));
+
+      // Guarantee perfect centering after all external assets, fonts and MathJax render. Wait for window load, plus a safety timeout to resolve any final layout shifts (like MathJax modifying header height).
+      window.addEventListener("load", () => {
+        setTimeout(() => {
+          resizeCanvas();
+          resetView();
+        }, 500);
+      });
+    </script>
+  </body>
+</html>
